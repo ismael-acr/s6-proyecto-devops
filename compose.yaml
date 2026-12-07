@@ -1,0 +1,56 @@
+# Definicion declarativa de servicios para el catalogo documental
+services:
+  # Servicio frontend con Nginx como servidor web y proxy inverso
+  frontend:
+    build: ./frontend
+    container_name: catalogo-frontend
+    # Publica el puerto 8080 del equipo local hacia el puerto 80 del contenedor
+    ports:
+      - "8080:80"
+    # Carga la configuracion de proxy inverso
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # Espera a que la API pase su healthcheck antes de iniciar
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - catalogo_net
+
+  # Servicio backend en Python Flask (sin puerto publicado hacia el equipo anfitrion)
+  api:
+    build: ./api
+    container_name: catalogo-api
+    # Carga las variables desde el archivo local .env
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV}
+      API_PORT: ${API_PORT}
+      UNIDAD_ADMIN: ${UNIDAD_ADMIN}
+    # Volumen nombrado para conservar registros del servicio
+    volumes:
+      - api_logs:/app/logs
+    # Comprobacion de salud usando Python contra el endpoint /health
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - catalogo_net
+
+# Red interna de Docker Compose para comunicar frontend con api por nombre de servicio
+networks:
+  catalogo_net:
+
+# Volumen para persistencia de logs
+volumes:
+  api_logs:
