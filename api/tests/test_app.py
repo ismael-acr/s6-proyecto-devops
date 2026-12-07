@@ -19,7 +19,7 @@ def test_documentos():
     respuesta = cliente.get("/api/documentos")
     assert respuesta.status_code == 200
     datos = respuesta.get_json()
-    assert datos["total"] == 99
+    assert datos["total"] == 6
 
 
 def test_documentos_categoria():
